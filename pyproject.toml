@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "lazersync"
+version = "2.0.0"
+description = "Makes a Lazercore keyboard react to what your PC is playing"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=2",
+    "hidapi>=0.14",
+    "PyAudioWPatch>=0.2.12; sys_platform == 'win32'",
+    "PyAudio>=0.2.14; sys_platform != 'win32'",
+]
+
+[project.optional-dependencies]
+dev = ["ruff"]
+
+[project.scripts]
+lazersync = "lazersync.__main__:main"
+
+[tool.setuptools]
+packages = ["lazersync"]
+
+[tool.setuptools.package-data]
+lazersync = ["index.html"]
+
+[tool.ruff]
+line-length = 120
+extend-exclude = ["v1", "dev_testing", "utils"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
