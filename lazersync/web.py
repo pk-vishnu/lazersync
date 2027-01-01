@@ -7,6 +7,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from . import __version__
 from .engine import Engine
 from .settings import Settings, schema
 
@@ -48,7 +49,7 @@ class Handler(BaseHTTPRequestHandler):
             name, content_type = FILES[self.path]
             self._send((FOLDER / name).read_bytes(), content_type)
         elif self.path == "/api/settings":
-            self._send_json({"schema": schema(), "values": self.server.settings.values()})
+            self._send_json({"version": __version__, "schema": schema(), "values": self.server.settings.values()})
         elif self.path == "/api/status":
             self._send_json(self.server.engine.status())
         else:

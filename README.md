@@ -4,39 +4,63 @@ Makes a keyboard running [Lazercore](https://github.com/pk-vishnu/lazercore) rea
 
 ![Recording 2025-01-16 224056](https://github.com/user-attachments/assets/ca12cc01-f1ae-485b-a1c1-86045b8bfca5)
 
-## Install
+## Install on Windows
 
-On Windows you can download `lazersync.exe` from the releases page and run it. Closing its window stops it.
+1. Flash your keyboard with the newest firmware from the [Lazercore releases](https://github.com/pk-vishnu/lazercore/releases). It must include the audio visualizer. The Lazercore readme explains how to flash.
+2. Download `lazersync.exe` from the [Lazersync releases](https://github.com/pk-vishnu/lazersync/releases). You don't need to install it, or Python.
+3. Run it. It isn't signed, so Windows may warn you the first time. Choose **More info**, then **Run anyway**.
 
-To run it from source instead, you need Python 3.10 or newer, and Lazercore firmware with the audio visualizer.
+A small window opens, and then the control page in your browser. Closing the small window stops Lazersync. To update, replace the file with a newer one. Your settings are kept.
 
-On Windows:
+## Install on Linux, macOS, or from source
+
+You need Python 3.10 or newer, and the same firmware as above.
+
+Windows:
 
 ```
 py -m venv .venv
 .venv\Scripts\pip install -e .
 ```
 
-On Linux and macOS, install PortAudio first, then:
+Linux and macOS:
 
 ```
 python3 -m venv .venv
 .venv/bin/pip install -e .
 ```
 
+Install PortAudio before that: `sudo apt install gcc python3-dev portaudio19-dev` on Debian and Ubuntu, or `brew install portaudio` on macOS.
+
+These systems don't let Lazersync listen to what the PC is playing directly:
+
+- **Linux:** while Lazersync runs, open `pavucontrol`, and on the Recording tab set it to the "Monitor of" your output.
+- **macOS:** install a loopback device such as [BlackHole](https://github.com/ExistentialAudio/BlackHole), and pick it under **Listen to**.
+
+Linux also needs permission to talk to the keyboard. Run this once, then plug the keyboard in again:
+
+```
+echo 'KERNEL=="hidraw*", ATTRS{idVendor}=="342d", ATTRS{idProduct}=="e484", TAG+="uaccess"' | sudo tee /etc/udev/rules.d/70-lazercore.rules
+sudo udevadm control --reload-rules
+```
+
+Lazersync is used and tested on Windows. Linux and macOS have not been tried with a real keyboard yet.
+
 ## Use
 
-1. Run `.venv\Scripts\lazersync` (`.venv/bin/lazersync` on Linux and macOS). The page opens at http://127.0.0.1:8765.
+1. Run `lazersync.exe`, or from source `.venv\Scripts\lazersync` (`.venv/bin/lazersync` on Linux and macOS). The page opens at http://127.0.0.1:8765.
 2. Press `Fn + Right Shift + the volume knob` to turn on the visualizer. Press the knob again to turn it off.
 3. Pick what to listen to, a pattern, and how it looks. Changes apply straight away.
 
-You can close the page, and the lights keep going. Press Ctrl+C in the terminal to stop.
+You can close the page, and the lights keep going. Press Ctrl+C in the terminal, or close it, to stop.
+
+Options:
 
 - `--test` uses a made-up beat instead of real sound.
 - `--no-browser` starts without opening the page.
 - `--port` changes the port of the page.
 
-Windows can listen to what the PC is playing. Linux and macOS only see inputs, so there you need a monitor or loopback input. If you plug in a device or change the default output while it is running, press **Refresh devices**.
+If you plug in a device or change the default output while it is running, press **Refresh devices**.
 
 Settings are saved in `.lazersync.json` in your home folder.
 
@@ -58,6 +82,8 @@ audio.py  ->  analysis.py  ->  engine.py  ->  keyboard.py  ->  keyboard draws th
 3. Optionally, repeat its maths in `lazersync/preview.js` so the page can preview it.
 
 ## Develop
+
+The version number is in `lazersync/__init__.py`.
 
 ```
 .venv\Scripts\pip install -e .[dev]

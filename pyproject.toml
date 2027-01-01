@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "lazersync"
-version = "2.0.0"
+dynamic = ["version"]
 description = "Makes a Lazercore keyboard react to what your PC is playing"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -24,12 +24,14 @@ lazersync = "lazersync.__main__:main"
 [tool.setuptools]
 packages = ["lazersync"]
 
+[tool.setuptools.dynamic]
+version = { attr = "lazersync.__version__" }
+
 [tool.setuptools.package-data]
 lazersync = ["index.html", "preview.js"]
 
 [tool.ruff]
 line-length = 120
-extend-exclude = ["v1", "dev_testing", "utils"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]

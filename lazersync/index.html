@@ -6,10 +6,14 @@
 <title>Lazersync</title>
 <style>
   :root { color-scheme: light dark; --line: light-dark(#ddd, #333); --accent: light-dark(#b0003a, #ff4d7d); }
-  body { font: 15px/1.5 system-ui, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px 16px; }
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 1180px; margin: 0 auto; padding: 24px 16px; }
   h1 { font-size: 22px; margin: 0; }
+  #version { font-size: 13px; font-weight: normal; opacity: .6; }
   h2 { font-size: 16px; margin: 0 0 12px; }
   section { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 16px; }
+  main { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 32px; align-items: start; margin-top: 20px; }
+  #live { position: sticky; top: 20px; }
+  #settings section:first-child { margin-top: 0; }
   .row { display: grid; grid-template-columns: 150px 1fr 44px; gap: 12px; align-items: center; min-height: 36px; }
   .row output { text-align: right; font-variant-numeric: tabular-nums; }
   input, select, button { font: inherit; accent-color: var(--accent); min-width: 0; }
@@ -18,24 +22,32 @@
   #levels div { flex: 1; background: var(--accent); min-height: 2px; }
   #beat { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); opacity: .15; }
   #beat.on { opacity: 1; }
-  #preview { display: block; width: 100%; box-sizing: border-box; margin-top: 12px; padding: 10px; border-radius: 10px; background: #111113; }
+  #preview { display: block; width: 100%; box-sizing: border-box; padding: 10px; border-radius: 10px; background: #111113; }
   #problem { color: var(--accent); }
+  @media (max-width: 800px) { main { grid-template-columns: minmax(0, 1fr); } #live { order: -1; position: static; } }
   @media (max-width: 420px) { .row { grid-template-columns: 110px 1fr 36px; } }
 </style>
 </head>
 <body>
-<h1>Lazersync</h1>
+<h1>Lazersync <span id="version"></span></h1>
 <div id="keyboard" role="status">Connecting…</div>
 <div id="listening"></div>
 <div id="problem" role="alert"></div>
-<canvas id="preview" width="1050" height="420" role="img" aria-label="Preview of the keyboard lights"></canvas>
-<div id="levels" aria-hidden="true"></div>
-<div aria-hidden="true"><span id="beat"></span> Beat</div>
 
+<main>
+<div id="settings">
 <section><h2>Audio</h2><div id="audio"></div><button id="refresh">Refresh devices</button></section>
 <section><h2>Look</h2><div id="look"></div></section>
 <section><h2 id="pattern-name"></h2><div id="pattern"></div></section>
 <section><button id="reset">Reset look to defaults</button></section>
+</div>
+
+<div id="live">
+<canvas id="preview" width="1050" height="420" role="img" aria-label="Preview of the keyboard lights"></canvas>
+<div id="levels" aria-hidden="true"></div>
+<div aria-hidden="true"><span id="beat"></span> Beat</div>
+</div>
+</main>
 
 <script src="/preview.js"></script>
 <script>
@@ -188,7 +200,9 @@ $("refresh").onclick = () => api("/api/refresh-audio", {});
 $("reset").onclick = async () => { values = await api("/api/reset", {}); showSettings(); };
 
 (async () => {
-  ({ schema, values } = await api("/api/settings"));
+  let version;
+  ({ version, schema, values } = await api("/api/settings"));
+  $("version").textContent = `v${version}`;
   $("levels").append(...Array.from({ length: 6 }, () => element("div")));
   showSettings();
   startPreview($("preview"), previewFrame);
