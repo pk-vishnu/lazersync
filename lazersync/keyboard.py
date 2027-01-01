@@ -1,12 +1,16 @@
 """The connection to the keyboard."""
 
 import logging
+import sys
 import threading
 import time
 
-import hid
-
 from . import protocol
+
+if sys.platform == "linux":
+    import hidraw as hid  # The default there, libusb, does not report the usage page we search for
+else:
+    import hid
 
 log = logging.getLogger(__name__)
 
