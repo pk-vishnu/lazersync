@@ -5,10 +5,10 @@ import logging
 import sys
 import webbrowser
 
-from .audio import AudioInput, FakeAudioInput
-from .engine import Engine
-from .settings import Settings
-from .web import WebServer
+from lazersync.audio import AudioInput, FakeAudioInput
+from lazersync.engine import Engine
+from lazersync.settings import Settings
+from lazersync.web import HOST, WebServer
 
 DEFAULT_PORT = 8765
 
@@ -27,6 +27,8 @@ def main() -> int:
         server = WebServer(options.port, settings, engine)
     except OSError as error:
         print(f"Could not use port {options.port}. Is Lazersync already running? ({error})", file=sys.stderr)
+        if not options.no_browser:
+            webbrowser.open(f"http://{HOST}:{options.port}")  # Most likely the copy that is already running
         return 1
 
     engine.start()

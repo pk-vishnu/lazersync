@@ -71,6 +71,7 @@ class WebTest(unittest.TestCase):
 
     def test_page_and_api(self):
         self.assertIn(b"<title>Lazersync", self.request("GET", "/")[1])
+        self.assertIn(b"startPreview", self.request("GET", "/preview.js")[1])
         self.assertEqual(self.request("GET", "/api/status")[0], 200)
         self.assertEqual(self.request("GET", "/../settings.py")[0], 404)
 

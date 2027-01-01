@@ -28,6 +28,7 @@ class Engine:
         self._source = ""
         self._next_open = 0.0
         self._beats = 0
+        self._beat_strength = 0
         self._sources = []
         self._reopen = threading.Event()
         self._stop = threading.Event()
@@ -83,7 +84,9 @@ class Engine:
             self._next_open = time.monotonic() + AUDIO_RETRY_SECONDS
 
         self._keyboard.update(config_packet(values), protocol.frame(levels, beat))
-        self._beats += beat > 0
+        if beat:
+            self._beats += 1
+            self._beat_strength = beat
         self._publish(levels, error)
 
     def _read_audio(self, source: str) -> np.ndarray | None:
@@ -111,6 +114,7 @@ class Engine:
             "keyboard": self._keyboard.state,
             "levels": levels,
             "beats": self._beats,
+            "beat_strength": self._beat_strength,
             "listening_to": self._audio.name if self._audio else "",
             "audio_error": audio_error,
             "sources": [{"name": s.name, "label": s.label, "is_output": s.is_output} for s in self._sources],

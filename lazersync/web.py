@@ -14,7 +14,11 @@ log = logging.getLogger(__name__)
 
 HOST = "127.0.0.1"
 MAX_BODY = 64 * 1024
-PAGE = Path(__file__).with_name("index.html")
+FOLDER = Path(__file__).parent
+FILES = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/preview.js": ("preview.js", "text/javascript; charset=utf-8"),
+}
 
 
 class WebServer(ThreadingHTTPServer):
@@ -40,8 +44,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self) -> None:
         if not self._is_trusted():
             return
-        if self.path == "/":
-            self._send(PAGE.read_bytes(), "text/html; charset=utf-8")
+        if self.path in FILES:
+            name, content_type = FILES[self.path]
+            self._send((FOLDER / name).read_bytes(), content_type)
         elif self.path == "/api/settings":
             self._send_json({"schema": schema(), "values": self.server.settings.values()})
         elif self.path == "/api/status":

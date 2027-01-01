@@ -18,6 +18,7 @@
   #levels div { flex: 1; background: var(--accent); min-height: 2px; }
   #beat { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); opacity: .15; }
   #beat.on { opacity: 1; }
+  #preview { display: block; width: 100%; box-sizing: border-box; margin-top: 12px; padding: 10px; border-radius: 10px; background: #111113; }
   #problem { color: var(--accent); }
   @media (max-width: 420px) { .row { grid-template-columns: 110px 1fr 36px; } }
 </style>
@@ -27,6 +28,7 @@
 <div id="keyboard" role="status">Connecting…</div>
 <div id="listening"></div>
 <div id="problem" role="alert"></div>
+<canvas id="preview" width="1050" height="420" role="img" aria-label="Preview of the keyboard lights"></canvas>
 <div id="levels" aria-hidden="true"></div>
 <div aria-hidden="true"><span id="beat"></span> Beat</div>
 
@@ -35,6 +37,7 @@
 <section><h2 id="pattern-name"></h2><div id="pattern"></div></section>
 <section><button id="reset">Reset look to defaults</button></section>
 
+<script src="/preview.js"></script>
 <script>
 const KEYBOARD_TEXT = {
   disconnected: "Looking for the keyboard…",
@@ -48,6 +51,7 @@ const STATUS_INTERVAL = 50;
 
 const $ = (id) => document.getElementById(id);
 let schema, values, sources = "", lastBeats = 0;
+let levels = [0, 0, 0, 0, 0, 0], beat = 0; // What the preview draws
 let pending = {}, sendTimer = null;
 
 async function api(path, body) {
@@ -147,10 +151,26 @@ function showStatus(status) {
   $("listening").textContent = status.listening_to && `Listening to ${status.listening_to}`;
   $("problem").textContent = status.audio_error;
   status.levels.forEach((level, i) => { $("levels").children[i].style.height = `${level / 2.55}%`; });
+  levels = status.levels;
+  if (status.beats !== lastBeats) beat = status.beat_strength;
   $("beat").classList.toggle("on", status.beats !== lastBeats);
   lastBeats = status.beats;
   const key = JSON.stringify(status.sources);
   if (key !== sources) { sources = key; showSources(status.sources); }
+}
+
+function previewFrame() {
+  const rgb = (key) => [1, 3, 5].map((i) => parseInt(values[key].slice(i, i + 2), 16));
+  const frame = {
+    pattern: values.pattern,
+    brightness: values.brightness,
+    levels,
+    beat,
+    colors: ["color_bass", "color_mid", "color_high"].map(rgb),
+    params: schema.patterns[values.pattern].settings.map((setting) => values[setting.key]),
+  };
+  beat = 0; // Each beat is used once
+  return frame;
 }
 
 async function poll() {
@@ -158,6 +178,7 @@ async function poll() {
     showStatus(await api("/api/status"));
     setTimeout(poll, STATUS_INTERVAL);
   } catch {
+    levels = [0, 0, 0, 0, 0, 0];
     $("keyboard").textContent = "Lazersync isn't running. Start it again and this page will reconnect.";
     setTimeout(poll, 1000);
   }
@@ -170,6 +191,7 @@ $("reset").onclick = async () => { values = await api("/api/reset", {}); showSet
   ({ schema, values } = await api("/api/settings"));
   $("levels").append(...Array.from({ length: 6 }, () => element("div")));
   showSettings();
+  startPreview($("preview"), previewFrame);
   poll();
 })();
 </script>

@@ -6,7 +6,9 @@ Makes a keyboard running [Lazercore](https://github.com/pk-vishnu/lazercore) rea
 
 ## Install
 
-You need Python 3.10 or newer, and Lazercore firmware with the audio visualizer.
+On Windows you can download `lazersync.exe` from the releases page and run it. Closing its window stops it.
+
+To run it from source instead, you need Python 3.10 or newer, and Lazercore firmware with the audio visualizer.
 
 On Windows:
 
@@ -53,6 +55,7 @@ audio.py  ->  analysis.py  ->  engine.py  ->  keyboard.py  ->  keyboard draws th
 
 1. In Lazercore, add the pattern as described in `audio/patterns/patterns.h`, and flash the keyboard.
 2. In `lazersync/settings.py`, add its name and sliders to `PATTERNS`, in the same position. The page picks it up by itself.
+3. Optionally, repeat its maths in `lazersync/preview.js` so the page can preview it.
 
 ## Develop
 
@@ -60,4 +63,10 @@ audio.py  ->  analysis.py  ->  engine.py  ->  keyboard.py  ->  keyboard draws th
 .venv\Scripts\pip install -e .[dev]
 .venv\Scripts\python -m unittest
 .venv\Scripts\ruff check .
+```
+
+To build `dist\lazersync.exe`:
+
+```
+.venv\Scripts\pyinstaller --onefile --name lazersync --collect-data lazersync lazersync/__main__.py
 ```

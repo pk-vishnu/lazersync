@@ -16,7 +16,7 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["ruff"]
+dev = ["ruff", "pyinstaller"]
 
 [project.scripts]
 lazersync = "lazersync.__main__:main"
@@ -25,7 +25,7 @@ lazersync = "lazersync.__main__:main"
 packages = ["lazersync"]
 
 [tool.setuptools.package-data]
-lazersync = ["index.html"]
+lazersync = ["index.html", "preview.js"]
 
 [tool.ruff]
 line-length = 120
