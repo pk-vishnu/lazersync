@@ -1,32 +1,63 @@
-# LazerSync [ WIP ]
+# Lazersync
 
-LazerSync is a Python-based client-side visualization tool that generates real-time audio visualizations of given Device_ID and sends control data to a QMK keyboard firmware (LazerCore) via RAW HID. The visualizer uses an LED matrix to dynamically adjust based on the frequency bands of the audio input, providing synchronized RGB_MATRIX.
+Makes a keyboard running [Lazercore](https://github.com/pk-vishnu/lazercore) react to whatever your PC is playing. You control it from a small web page on your own PC.
 
 ![Recording 2025-01-16 224056](https://github.com/user-attachments/assets/ca12cc01-f1ae-485b-a1c1-86045b8bfca5)
 
+## Install
 
-## Features
+You need Python 3.10 or newer, and Lazercore firmware with the audio visualizer.
 
-- **Real-time Audio Visualization**: 
-  Visualizes audio frequencies across multiple bands in real time, driving a customizable LED matrix.
+On Windows:
 
-- **Volume-Based Normalization**: 
-A script that normalizes the audio data based on raw audio amplitude.
+```
+py -m venv .venv
+.venv\Scripts\pip install -e .
+```
 
-- **Max Rows Normalization**: 
-  A script that normalizes the audio data to fit within a fixed number of rows (6).
+On Linux and macOS, install PortAudio first, then:
 
-- **RAW HID Communication**: 
-  Communicates directly with a QMK-based keyboard firmware, sending frequency band data via RAW HID protocol.
+```
+python3 -m venv .venv
+.venv/bin/pip install -e .
+```
 
-- **Dynamic RGB Matrix**: 
-  Adjusts the color of the LEDs dynamically based on the audio input.
+## Use
 
+1. Run `.venv\Scripts\lazersync` (`.venv/bin/lazersync` on Linux and macOS). The page opens at http://127.0.0.1:8765.
+2. Press `Fn + Right Shift + the volume knob` to turn on the visualizer. Press the knob again to turn it off.
+3. Pick what to listen to, a pattern, and how it looks. Changes apply straight away.
+
+You can close the page, and the lights keep going. Press Ctrl+C in the terminal to stop.
+
+- `--test` uses a made-up beat instead of real sound.
+- `--no-browser` starts without opening the page.
+- `--port` changes the port of the page.
+
+Windows can listen to what the PC is playing. Linux and macOS only see inputs, so there you need a monitor or loopback input. If you plug in a device or change the default output while it is running, press **Refresh devices**.
+
+Settings are saved in `.lazersync.json` in your home folder.
 
 ## How it works
-LazerSync uses an FFT (Fast Fourier Transform) algorithm to break down audio data into different frequency bands. The bands are then normalized based on the amplitude, which controls how many rows of the keyboard's LED matrix will light up. This data is sent via the RAW HID protocol to the QMK firmware.
 
-The QMK firmware processes the data and updates the RGB matrix based on the received values.
+```
+audio.py  ->  analysis.py  ->  engine.py  ->  keyboard.py  ->  keyboard draws the pattern
+(sound)       (6 bands, beats)     ^          (raw HID)
+                                   |
+                     web.py  ->  settings.py
+```
 
-## RAW HID Protocol
-The data sent to the QMK firmware contains a set of values that represent the number of rows to light up for each frequency band. These values are mapped to the RGB matrix's columns, ensuring a synchronized audio-to-LED experience.
+`protocol.py` describes the messages. The firmware's side is in `audio/audio_protocol.h` in Lazercore.
+
+## Add a pattern
+
+1. In Lazercore, add the pattern as described in `audio/patterns/patterns.h`, and flash the keyboard.
+2. In `lazersync/settings.py`, add its name and sliders to `PATTERNS`, in the same position. The page picks it up by itself.
+
+## Develop
+
+```
+.venv\Scripts\pip install -e .[dev]
+.venv\Scripts\python -m unittest
+.venv\Scripts\ruff check .
+```

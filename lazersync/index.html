@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lazersync</title>
+<style>
+  :root { color-scheme: light dark; --line: light-dark(#ddd, #333); --accent: light-dark(#b0003a, #ff4d7d); }
+  body { font: 15px/1.5 system-ui, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px 16px; }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  section { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 16px; }
+  .row { display: grid; grid-template-columns: 150px 1fr 44px; gap: 12px; align-items: center; min-height: 36px; }
+  .row output { text-align: right; font-variant-numeric: tabular-nums; }
+  input, select, button { font: inherit; accent-color: var(--accent); min-width: 0; }
+  button { padding: 4px 12px; }
+  #levels { display: flex; gap: 6px; height: 64px; align-items: flex-end; margin-top: 12px; }
+  #levels div { flex: 1; background: var(--accent); min-height: 2px; }
+  #beat { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--accent); opacity: .15; }
+  #beat.on { opacity: 1; }
+  #problem { color: var(--accent); }
+  @media (max-width: 420px) { .row { grid-template-columns: 110px 1fr 36px; } }
+</style>
+</head>
+<body>
+<h1>Lazersync</h1>
+<div id="keyboard" role="status">Connecting…</div>
+<div id="listening"></div>
+<div id="problem" role="alert"></div>
+<div id="levels" aria-hidden="true"></div>
+<div aria-hidden="true"><span id="beat"></span> Beat</div>
+
+<section><h2>Audio</h2><div id="audio"></div><button id="refresh">Refresh devices</button></section>
+<section><h2>Look</h2><div id="look"></div></section>
+<section><h2 id="pattern-name"></h2><div id="pattern"></div></section>
+<section><button id="reset">Reset look to defaults</button></section>
+
+<script>
+const KEYBOARD_TEXT = {
+  disconnected: "Looking for the keyboard…",
+  connecting: "Connecting to the keyboard…",
+  old_firmware: "The keyboard isn't answering. It may need the latest Lazercore firmware.",
+  off: "Keyboard connected. Press Fn + Right Shift + the volume knob to turn on the visualizer.",
+  on: "Keyboard connected, visualizer on",
+};
+const SEND_INTERVAL = 80;
+const STATUS_INTERVAL = 50;
+
+const $ = (id) => document.getElementById(id);
+let schema, values, sources = "", lastBeats = 0;
+let pending = {}, sendTimer = null;
+
+async function api(path, body) {
+  const options = body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const response = await fetch(path, options);
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error);
+  return data;
+}
+
+// Collects changes made while dragging, and sends them a few times a second
+function change(key, value) {
+  values[key] = value;
+  pending[key] = value;
+  sendTimer ??= setTimeout(async () => {
+    const changes = pending;
+    pending = {};
+    sendTimer = null;
+    try { await api("/api/settings", changes); } catch (error) { $("problem").textContent = error.message; }
+  }, SEND_INTERVAL);
+}
+
+function element(tag, properties = {}, ...children) {
+  const node = Object.assign(document.createElement(tag), properties);
+  node.append(...children);
+  return node;
+}
+
+const CONTROLS = {
+  slider(setting, output) {
+    const input = element("input", { type: "range", min: setting.min, max: setting.max });
+    input.value = output.value = values[setting.key];
+    input.oninput = () => { output.value = input.value; change(setting.key, Number(input.value)); };
+    return input;
+  },
+  color(setting) {
+    const input = element("input", { type: "color", value: values[setting.key] });
+    input.oninput = () => change(setting.key, input.value);
+    return input;
+  },
+  choice(setting) {
+    const input = element("select", {}, ...setting.options.map(([value, label]) => new Option(label, value)));
+    input.value = values[setting.key];
+    input.onchange = () => {
+      change(setting.key, Number(input.value));
+      if (setting.key === "pattern") showPattern();
+    };
+    return input;
+  },
+  source(setting) {
+    const input = element("select");
+    input.onchange = () => change(setting.key, input.value);
+    return input;
+  },
+};
+
+function row(setting) {
+  const output = element("output");
+  const input = CONTROLS[setting.kind](setting, output);
+  input.id = `setting-${setting.key}`;
+  return element("div", { className: "row" }, element("label", { htmlFor: `setting-${setting.key}`, textContent: setting.label }), input, output);
+}
+
+function showPattern() {
+  const pattern = schema.patterns[values.pattern];
+  $("pattern-name").textContent = pattern.label;
+  $("pattern").replaceChildren(...pattern.settings.map(row));
+}
+
+function showSettings() {
+  $("audio").replaceChildren(...schema.audio.map(row));
+  $("look").replaceChildren(...schema.look.map(row));
+  showPattern();
+  sources = "";
+}
+
+function showSources(list) {
+  const group = (label, items) => {
+    const node = element("optgroup", { label });
+    node.append(...items.map((item) => new Option(item.label, item.name)));
+    return node;
+  };
+  const select = $("setting-source");
+  select.replaceChildren(
+    new Option("System default", ""),
+    group("What the PC is playing", list.filter((item) => item.is_output)),
+    group("Microphones and inputs", list.filter((item) => !item.is_output)),
+  );
+  if (values.source && !list.some((item) => item.name === values.source)) {
+    select.append(new Option(`${values.source} (not connected)`, values.source));
+  }
+  select.value = values.source;
+}
+
+function showStatus(status) {
+  $("keyboard").textContent = KEYBOARD_TEXT[status.keyboard];
+  $("listening").textContent = status.listening_to && `Listening to ${status.listening_to}`;
+  $("problem").textContent = status.audio_error;
+  status.levels.forEach((level, i) => { $("levels").children[i].style.height = `${level / 2.55}%`; });
+  $("beat").classList.toggle("on", status.beats !== lastBeats);
+  lastBeats = status.beats;
+  const key = JSON.stringify(status.sources);
+  if (key !== sources) { sources = key; showSources(status.sources); }
+}
+
+async function poll() {
+  try {
+    showStatus(await api("/api/status"));
+    setTimeout(poll, STATUS_INTERVAL);
+  } catch {
+    $("keyboard").textContent = "Lazersync isn't running. Start it again and this page will reconnect.";
+    setTimeout(poll, 1000);
+  }
+}
+
+$("refresh").onclick = () => api("/api/refresh-audio", {});
+$("reset").onclick = async () => { values = await api("/api/reset", {}); showSettings(); };
+
+(async () => {
+  ({ schema, values } = await api("/api/settings"));
+  $("levels").append(...Array.from({ length: 6 }, () => element("div")));
+  showSettings();
+  poll();
+})();
+</script>
+</body>
+</html>

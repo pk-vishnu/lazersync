@@ -1,0 +1,47 @@
+"""Starts the engine and the web page."""
+
+import argparse
+import logging
+import sys
+import webbrowser
+
+from .audio import AudioInput, FakeAudioInput
+from .engine import Engine
+from .settings import Settings
+from .web import WebServer
+
+DEFAULT_PORT = 8765
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(prog="lazersync", description="Makes your keyboard react to music.")
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT, help="port of the web page")
+    parser.add_argument("--no-browser", action="store_true", help="do not open the web page")
+    parser.add_argument("--test", action="store_true", help="use a made-up beat instead of real sound")
+    options = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+
+    settings = Settings()
+    engine = Engine(settings, FakeAudioInput if options.test else AudioInput)
+    try:
+        server = WebServer(options.port, settings, engine)
+    except OSError as error:
+        print(f"Could not use port {options.port}. Is Lazersync already running? ({error})", file=sys.stderr)
+        return 1
+
+    engine.start()
+    print(f"Lazersync is running at {server.url}  (Ctrl+C to stop)")
+    if not options.no_browser:
+        webbrowser.open(server.url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        server.server_close()
+        engine.stop()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
